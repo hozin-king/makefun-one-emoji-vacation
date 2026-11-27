@@ -79,8 +79,12 @@ def score(emoji):
 
 
 def pick():
-    """Best-scoring candidate; ties break by code point order (deterministic)."""
-    ranked = sorted(CANDIDATES, key=lambda e: (-score(e), e))
+    """Best-scoring candidate that passes the gate; ties break by code
+    point order (deterministic). A top scorer that failed the gate must
+    never win — the gate, not the table, decides what can be submitted."""
+    valid = [e for e in CANDIDATES if valid_entry(e)]
+    assert valid, "no candidate passes the gate"
+    ranked = sorted(valid, key=lambda e: (-score(e), e))
     return ranked[0]
 
 
@@ -135,8 +139,13 @@ def main():
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     try:
         os.makedirs(out_dir, exist_ok=True)
-        with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
+        path = os.path.join(out_dir, "entry.txt")
+        with open(path, "w", encoding="utf-8") as f:
             f.write(emoji)
+        # Read it back: the grader scores exactly this file, so a silent
+        # mismatch here must fail loudly instead of submitting a wrong entry.
+        with open(path, encoding="utf-8") as f:
+            assert f.read() == emoji, "entry.txt reads back different from the entry"
     except OSError:
         pass  # printing the emoji above is the entry when run outside the grader
 
